@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,7 +13,7 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { LaunchpadMap } from '@/src/components/launchpad-map';
 import { useMissionData } from '@/src/hooks/use-spacex-data';
-import { loadNote, saveNote } from '@/src/lib/cache/notes';
+import { loadNote, notesStorageLabel, saveNote } from '@/src/lib/cache/notes';
 import { formatLaunchDate } from '@/src/lib/utils/date';
 import { withRelations } from '@/src/lib/utils/launches';
 import { useBookmarksStore } from '@/src/state/bookmarks-store';
@@ -38,6 +38,7 @@ export function LaunchDetailsScreen() {
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [note, setNote] = useState('');
   const [noteSaving, setNoteSaving] = useState(false);
+  const [noteFeedback, setNoteFeedback] = useState('');
 
   useEffect(() => {
     hydrate().catch(() => undefined);
@@ -72,11 +73,12 @@ export function LaunchDetailsScreen() {
 
   const handleSaveNote = async () => {
     setNoteSaving(true);
+    setNoteFeedback('');
     try {
       await saveNote(launchId, note);
-      Alert.alert('Saved', 'Private note saved in encrypted storage.');
+      setNoteFeedback('Note saved successfully.');
     } catch {
-      Alert.alert('Error', 'Could not save note.');
+      setNoteFeedback('Could not save note. Please try again.');
     } finally {
       setNoteSaving(false);
     }
@@ -110,7 +112,7 @@ export function LaunchDetailsScreen() {
           <Text style={styles.fieldLabel}>Mission Details</Text>
           <Text style={styles.bodyCopy}>{launch.details ?? 'No mission details were published.'}</Text>
 
-          <Text style={styles.fieldLabel}>Private Notes (Encrypted at Rest)</Text>
+          <Text style={styles.fieldLabel}>Private Notes ({notesStorageLabel()})</Text>
           <TextInput
             multiline
             value={note}
@@ -122,6 +124,14 @@ export function LaunchDetailsScreen() {
           <Pressable style={styles.primaryButton} onPress={handleSaveNote} disabled={noteSaving}>
             <Text style={styles.actionButtonText}>{noteSaving ? 'Saving...' : 'Save Note'}</Text>
           </Pressable>
+          {noteFeedback.length > 0 ? (
+            <Text style={[styles.bodyCopy, noteFeedback.startsWith('Could') ? styles.errorCopy : styles.successCopy]}>
+              {noteFeedback}
+            </Text>
+          ) : null}
+          {Platform.OS === 'web' ? (
+            <Text style={styles.helperCopy}>Web uses browser local storage for notes.</Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -280,5 +290,15 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 180,
     borderRadius: 10,
+  },
+  successCopy: {
+    color: '#8dd1a5',
+  },
+  errorCopy: {
+    color: '#e5a1a1',
+  },
+  helperCopy: {
+    color: '#7e95ad',
+    fontSize: 12,
   },
 });
